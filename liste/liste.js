@@ -34,8 +34,8 @@ const T = FR ? {
 const BOUTIQUES = FR ? [
   ['Fnac', 'https://www.fnac.com/SearchResult/ResultList.aspx?Search='],
   ['Cultura', 'https://www.cultura.com/search/results?search_query='],
-  ['AbeBooks', 'https://www.abebooks.fr/servlet/SearchResults?isbn='],
-] : [['AbeBooks', 'https://www.abebooks.com/servlet/SearchResults?isbn=']];
+  ['AbeBooks', 'https://www.abebooks.fr/servlet/SearchResults?kn='],
+] : [['AbeBooks', 'https://www.abebooks.com/servlet/SearchResults?kn=']];
 
 const page = document.getElementById('page');
 document.documentElement.lang = FR ? 'fr' : 'en';
@@ -72,14 +72,17 @@ function carte(b, souhaits) {
   }
   const serie = [b.serie && b.serie !== nom ? b.serie : null, b.tome === undefined ? null : T.tome(b.tome)].filter(Boolean).join(' · ');
   const sortie = b.sortie && new Date(b.sortie + 'T12:00:00');
+  // Sans ISBN (souhait ajouté depuis une série) : titre, tome s'il manque au titre, et auteur.
+  const tome = b.tome !== undefined && b.serie && (nom === b.serie || !b.titre) ? b.tome : '';
+  const cherche = b.isbn || [nom, tome, (b.auteur || '').split(',')[0]].filter(x => x !== '').join(' ').trim();
   const note = Math.min(5, Math.max(0, Math.round(b.note || 0)));
   return el('li', {}, couv, el('h2', {}, nom),
     serie && el('p', {}, serie), b.auteur && el('p', {}, b.auteur),
     sortie && sortie > new Date() && el('p', {}, T.sortie(sortie.toLocaleDateString(FR ? 'fr-FR' : undefined))),
     b.statut && T.statuts[b.statut] && el('p', {}, T.statuts[b.statut]),
     note > 0 && el('p', {className: 'etoiles', role: 'img', ariaLabel: T.etoiles(note)}, '★'.repeat(note) + '☆'.repeat(5 - note)),
-    souhaits && b.isbn && el('div', {className: 'acheter'}, BOUTIQUES.map(([n, u]) =>
-      el('a', {href: u + encodeURIComponent(b.isbn), target: '_blank', rel: 'noopener noreferrer nofollow sponsored', ariaLabel: T.chezBoutique(n, nom)}, n))));
+    souhaits && cherche && el('div', {className: 'acheter'}, BOUTIQUES.map(([n, u]) =>
+      el('a', {href: u + encodeURIComponent(cherche), target: '_blank', rel: 'noopener noreferrer nofollow sponsored', ariaLabel: T.chezBoutique(n, nom)}, n))));
 }
 
 function afficher(d) {
