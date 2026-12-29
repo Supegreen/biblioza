@@ -6,8 +6,9 @@ const CLE = 'sb_publishable_5jEl6Nw_Z4fXjQFEx151HQ_0s8BXjp0';
 const FR = /^fr/i.test(navigator.language || 'fr');
 const PAS = 120;
 
+const de = p => (/^[aeiouyàâäéèêëîïôöùûü]/i.test(p) ? `d’${p}` : `de ${p}`);
 const T = FR ? {
-  souhaits: p => `La liste de souhaits de ${p}`, bibliotheque: p => `La bibliothèque de ${p}`,
+  souhaits: p => `La liste de souhaits ${de(p)}`, bibliotheque: p => `La bibliothèque ${de(p)}`,
   nombre: n => `${n.toLocaleString('fr-FR')} livre${n > 1 ? 's' : ''}`,
   chercher: 'Chercher un titre, un auteur, une série', trier: 'Trier', recents: 'Ajoutés récemment', titre: 'Par titre', auteur: 'Par auteur',
   tome: n => `Tome ${n}`, sortie: d => `Sortie le ${d}`, etoiles: n => `${n} étoiles sur 5`,
