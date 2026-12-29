@@ -93,7 +93,7 @@ function echec(e) {
   page.replaceChildren(el('p', {className: 'erreur'}, m), el('button', {onclick: demarrer}, 'Réessayer'));
 }
 
-let editeur = false, donnees = null, tous = [];
+let editeur = false, donnees = null, tous = [], ca = null, pas = 'mois';
 const filtre = {periode: 'mois', du: '', au: '', influenceur: ''};
 
 function bornes() {
@@ -111,9 +111,11 @@ let demande = 0;
 async function charger() {
   const n = ++demande, [p_du, p_au] = bornes();
   try {
-    const d = await appel('portail_donnees', {p_du, p_au, p_influenceur: filtre.influenceur ? Number(filtre.influenceur) : null});
+    const p_influenceur = filtre.influenceur ? Number(filtre.influenceur) : null;
+    const [d, c] = await Promise.all([appel('portail_donnees', {p_du, p_au, p_influenceur}), appel('portail_ca', {p_pas: pas, p_influenceur})]);
     if (n !== demande) return; // un filtre plus récent a été choisi
     donnees = d;
+    ca = c;
     if (!filtre.influenceur) tous = d.influenceurs.map(i => ({id: i.id, nom: i.nom}));
     tableau();
   } catch (e) { if (n === demande) echec(e); }
@@ -155,11 +157,141 @@ function tableau() {
       sc && tuile(`${ventes + sc.ventes}`, `ventes au total, dont ${sc.ventes} sans code`),
       sc && tuile(euros(somme('net') + Number(sc.net)), 'encaissé net au total')),
     el('p', {className: 'vide'}, 'Une commission reste en attente 30 jours, le temps des remboursements. Les montants sont calculés hors TVA et hors frais de la boutique.'),
+    el('section', {id: 'ca'}),
     el('h2', {}, editeur ? 'Influenceurs' : 'Votre code'),
     donnees.influenceurs.length ? donnees.influenceurs.map(carte) : el('p', {className: 'vide'}, 'Aucun influenceur pour l\'instant.'),
     el('h2', {}, 'Ventes'), tableVentes(),
     el('h2', {}, 'Paiements'), tablePaiements()].flat());
+  dessinerCa();
 }
+
+// ------------------------------------------------------------ chiffre d'affaires
+
+const PAS = {
+  jour: {bouton: 'Jour', fenetre: '30 derniers jours', long: {weekday: 'long', day: 'numeric', month: 'long', year: 'numeric'}, court: {day: 'numeric', month: 'short'}},
+  semaine: {bouton: 'Semaine', fenetre: '12 dernières semaines', avant: 'Semaine du ', long: {day: 'numeric', month: 'long', year: 'numeric'}, court: {day: 'numeric', month: 'short'}},
+  mois: {bouton: 'Mois', fenetre: '12 derniers mois', long: {month: 'long', year: 'numeric'}, court: {month: 'short'}},
+  annee: {bouton: 'Année', fenetre: '5 dernières années', long: {year: 'numeric'}, court: {year: 'numeric'}},
+};
+const libelle = (d, forme) => (forme === 'long' && PAS[pas].avant || '') + new Date(d + 'T12:00:00').toLocaleDateString('fr-FR', PAS[pas][forme]);
+const total = t => t.reduce((a, b) => a + Number(b), 0);
+const nomSerie = s => s.id === null ? 'Sans code' : s.nom;
+
+function svg(tag, attrs, ...enfants) {
+  const e = document.createElementNS('http://www.w3.org/2000/svg', tag);
+  for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v);
+  e.append(...enfants);
+  return e;
+}
+
+/** Maximum d'axe rond (1, 2, 2,5 ou 5 × 10ⁿ par graduation). */
+function echelle(max, graduations) {
+  const brut = max / graduations, p = 10 ** Math.floor(Math.log10(brut));
+  const pasAxe = [1, 2, 2.5, 5, 10].map(m => m * p).find(v => v >= brut * 0.9999);
+  return {pasAxe, haut: pasAxe * graduations};
+}
+
+const bulle = el('div', {className: 'bulle', hidden: true, role: 'status'});
+document.body.append(bulle);
+addEventListener('scroll', () => { bulle.hidden = true; document.activeElement?.montrer?.(); }, true);
+
+/** Colonnes dans le temps. [max] : échelle commune à plusieurs graphiques. */
+function colonnes(boite, titre, net, ventes, max, hauteur) {
+  const L = Math.max(boite.clientWidth, 200), gauche = 58, bas = 24, haut = 10, plan = hauteur - bas - haut;
+  const grad = hauteur > 200 ? 4 : 2, {pasAxe, haut: sommet} = echelle(max, grad);
+  const n = net.length, place = (L - gauche - 4) / n, large = Math.min(36, Math.max(3, place - Math.max(2, place * 0.3)));
+  const y = v => haut + plan * (1 - v / sommet);
+  const g = svg('svg', {width: L, height: hauteur, role: 'group', 'aria-label': `${titre}, ${PAS[pas].fenetre}, total ${euros(total(net))}`});
+  for (let i = 0; i <= grad; i++) {
+    const v = pasAxe * i;
+    g.append(svg('line', {x1: gauche, x2: L, y1: y(v), y2: y(v), class: i ? 'grille' : 'base'}),
+      svg('text', {x: gauche - 8, y: y(v) + 4, 'text-anchor': 'end'}, v.toLocaleString('fr-FR', {maximumFractionDigits: 2}) + ' €'));
+  }
+  const unSur = Math.ceil(n / Math.max(1, Math.floor((L - gauche) / 58)));
+  net.forEach((valeur, i) => {
+    const v = Number(valeur), x = gauche + place * i + (place - large) / 2, h = plan * v / sommet, r = Math.min(4, large / 2, h);
+    const nom = libelle(ca.periodes[i], 'long');
+    const zone = svg('rect', {x: gauche + place * i, y: haut, width: place, height: plan, class: 'zone', tabindex: v > 0 ? 0 : -1, role: 'img',
+      'aria-label': `${nom} : ${euros(v)}, ${ventes[i]} vente(s)`});
+    const col = svg('path', {class: 'colonne', d: h > 0 ? `M${x} ${y(0)}V${y(v) + r}q0 ${-r} ${r} ${-r}h${large - 2 * r}q${r} 0 ${r} ${r}V${y(0)}Z` : ''});
+    const montrer = () => {
+      bulle.replaceChildren(el('b', {}, euros(v)), el('span', {}, `${ventes[i]} vente${ventes[i] > 1 ? 's' : ''}`), el('span', {}, nom));
+      bulle.hidden = false;
+      const z = zone.getBoundingClientRect(), b = bulle.getBoundingClientRect();
+      bulle.style.left = Math.min(innerWidth - b.width - 8, Math.max(8, z.left + z.width / 2 - b.width / 2)) + 'px';
+      bulle.style.top = Math.max(8, z.top + (y(v) - haut) - b.height - 8) + 'px';
+      col.classList.add('vive');
+    };
+    zone.montrer = montrer; // colonne choisie au clavier : la bulle suit le défilement
+    const cacher = () => { bulle.hidden = true; col.classList.remove('vive'); };
+    for (const [e, f] of [['pointerenter', montrer], ['pointerdown', montrer], ['focus', montrer], ['pointerleave', cacher], ['blur', cacher]]) zone.addEventListener(e, f);
+    g.append(col, zone);
+    if ((n - 1 - i) % unSur === 0) {
+      const centre = gauche + place * (i + 0.5), bord = centre + 26 > L; // dernière date : jamais coupée
+      g.append(svg('text', {x: bord ? L - 1 : centre, y: hauteur - 6, 'text-anchor': bord ? 'end' : 'middle'}, libelle(ca.periodes[i], 'court')));
+    }
+  });
+  boite.replaceChildren(g);
+}
+
+async function changerPas(p) {
+  pas = p;
+  const n = ++demande;
+  try {
+    const c = await appel('portail_ca', {p_pas: p, p_influenceur: filtre.influenceur ? Number(filtre.influenceur) : null});
+    if (n !== demande) return;
+    ca = c;
+    dessinerCa();
+    document.querySelector('#ca [aria-pressed=true]').focus();
+  } catch (e) { if (n === demande) echec(e); }
+}
+
+function dessinerCa() {
+  const zone = $('ca');
+  if (!zone || !ca) return;
+  bulle.hidden = true;
+  const net = ca.periodes.map((_, i) => total(ca.series.map(s => s.net[i])));
+  const ventes = ca.periodes.map((_, i) => total(ca.series.map(s => s.ventes[i])));
+  const somme = total(net);
+  const seul = filtre.influenceur ? tous.find(i => String(i.id) === filtre.influenceur)?.nom : null;
+  const ouvert = zone.querySelector('details')?.open ?? false;
+  const boite = el('div', {className: 'graphe'});
+  zone.replaceChildren(
+    el('h2', {}, seul ? `Chiffre d'affaires de ${seul}` : editeur ? 'Chiffre d\'affaires global' : 'Chiffre d\'affaires avec votre code'),
+    el('div', {className: 'pas', role: 'group', ariaLabel: 'Regrouper par'}, Object.entries(PAS).map(([k, v]) =>
+      el('button', {type: 'button', ariaPressed: String(k === pas), onclick: () => changerPas(k)}, v.bouton))),
+    el('div', {className: 'carte'}, el('p', {className: 'gros'}, el('b', {}, euros(somme)),
+      ` ${total(ventes)} vente${total(ventes) > 1 ? 's' : ''} · ${PAS[pas].fenetre}`), boite));
+  if (somme <= 0) {
+    boite.replaceChildren(el('p', {className: 'vide'}, 'Aucune vente sur cette période. Le graphique se remplira avec les premières ventes.'));
+    return;
+  }
+  colonnes(boite, 'Chiffre d\'affaires', net, ventes, Math.max(...net), 260);
+
+  const series = ca.series.map(s => ({...s, somme: total(s.net)})).sort((a, b) => b.somme - a.somme);
+  if (editeur && !seul) {
+    const avec = series.filter(s => s.somme > 0), sans = series.filter(s => s.somme <= 0 && s.id !== null);
+    const max = Math.max(...avec.slice(0, 12).flatMap(s => s.net.map(Number)));
+    const grille = el('div', {className: 'petits'});
+    zone.append(el('h2', {}, 'Chiffre d\'affaires par influenceur'),
+      el('p', {className: 'vide'}, 'Même échelle pour tous, du plus élevé au plus faible.'), grille);
+    for (const s of avec.slice(0, 12)) {
+      const b = el('div', {className: 'graphe'});
+      grille.append(el('div', {className: 'carte'}, el('h3', {}, nomSerie(s)),
+        el('p', {}, `${euros(s.somme)} · ${(s.somme / somme * 100).toLocaleString('fr-FR', {maximumFractionDigits: 1})} % du total · ${total(s.ventes)} vente(s)`), b));
+      colonnes(b, nomSerie(s), s.net, s.ventes, max, 150);
+    }
+    if (avec.length > 12) zone.append(el('p', {className: 'vide'}, `${avec.length - 12} autre(s) dans le tableau ci-dessous.`));
+    if (sans.length) zone.append(el('p', {className: 'vide'}, `Sans vente sur la période : ${sans.map(nomSerie).join(', ')}.`));
+  }
+  const cols = series.length > 1 ? [...series, {id: 0, nom: 'Total', net}] : series;
+  zone.append(el('details', {open: ouvert}, el('summary', {}, 'Voir les chiffres en tableau'),
+    table([['Période'], ...cols.map(s => [nomSerie(s), 1])],
+      ca.periodes.map((d, i) => el('tr', {}, td(libelle(d, 'long')), cols.map(s => td(euros(s.net[i]), 'n')))).reverse(), '')));
+}
+
+let largeur = innerWidth;
+addEventListener('resize', () => { if (innerWidth !== largeur) { largeur = innerWidth; requestAnimationFrame(dessinerCa); } });
 
 function carte(i) {
   return el('section', {className: 'carte'},

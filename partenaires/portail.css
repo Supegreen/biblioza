@@ -45,3 +45,22 @@ dialog h2{margin-top:0}
 dialog label{margin-top:12px}
 dialog input{width:100%;background:var(--fond)}
 dialog .actions{justify-content:flex-end;margin-top:18px}
+.pas{display:inline-flex;border:1px solid var(--ligne);border-radius:12px;padding:3px;margin-bottom:10px;background:var(--papier)}
+.pas button{border:0;min-height:44px;border-radius:9px;background:none;font-weight:500}
+.pas button[aria-pressed=true]{background:var(--accent);color:var(--papier);font-weight:600}
+.carte p.gros{margin:0 0 10px;font-size:15px}
+.gros b{font:600 28px Georgia,serif;color:var(--encre);margin-right:6px}
+.petits{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(320px,100%),1fr));gap:10px}
+.petits .carte+.carte{margin-top:0}
+.petits .carte{min-width:0}
+.graphe{min-width:0;overflow:hidden}
+.graphe svg{display:block}
+.graphe text{font:12px system-ui,sans-serif;fill:var(--encre2);font-variant-numeric:tabular-nums}
+.grille{stroke:var(--ligne)}.base{stroke:var(--encre2)}
+.colonne{fill:var(--accent)}.colonne.vive{fill:var(--encre)}
+.zone{fill:transparent;outline-offset:-2px}
+.bulle{position:fixed;z-index:9;pointer-events:none;background:var(--encre);color:var(--papier);border-radius:10px;padding:8px 12px;font-size:13px;max-width:240px}
+.bulle b{display:block;font-size:16px}.bulle span{display:block}
+details{margin-top:14px}
+summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-weight:600}
+@media (forced-colors:active){.colonne{fill:CanvasText}}
