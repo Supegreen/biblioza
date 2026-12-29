@@ -1,0 +1,27 @@
+:root{--f:#faf6ee;--s:#fffdf8;--t:#23211e;--d:#625c53;--l:#ddd4c4;--a:#8a5200}
+@media(prefers-color-scheme:dark){:root{--f:#1b1a18;--s:#262421;--t:#f3ede2;--d:#b9b0a2;--l:#3d3934;--a:#f0b64c}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--f);color:var(--t);font:16px/1.5 system-ui,sans-serif}
+header,main,footer{max-width:62rem;margin:auto;padding:0 1.1rem}
+header{display:flex;align-items:center;gap:.6rem;padding-top:1.1rem;font-weight:650}
+header img{border-radius:10px}
+h1{font:600 clamp(1.7rem,6vw,2.4rem)/1.15 Georgia,serif;margin:1.4rem 0 .2rem;overflow-wrap:anywhere}
+.d,footer{color:var(--d)}
+a{color:var(--a)}
+.outils{display:flex;flex-wrap:wrap;gap:.6rem;margin:1.1rem 0 1.4rem}
+input,select{font:inherit;color:inherit;background:var(--s);border:1px solid var(--l);border-radius:14px;padding:.6rem .9rem;min-height:46px}
+input{flex:1 1 15rem;min-width:0}
+:focus-visible{outline:3px solid var(--a);outline-offset:2px}
+ul{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(9.2rem,1fr));gap:1.5rem 1rem}
+li{min-width:0;content-visibility:auto;contain-intrinsic-size:9rem 20rem}
+.couv{aspect-ratio:2/3;border-radius:6px;overflow:hidden;position:relative;display:flex;box-shadow:0 5px 14px #0003}
+.couv span{margin:auto;padding:.7rem;text-align:center;font:600 .95rem/1.25 Georgia,serif;overflow:hidden;max-height:100%;overflow-wrap:anywhere}
+.couv img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+h2{font-size:.98rem;line-height:1.3;margin:.6rem 0 0;overflow-wrap:anywhere}
+li p{margin:.15rem 0 0;font-size:.86rem;color:var(--d);overflow-wrap:anywhere}
+.etoiles{color:var(--a);letter-spacing:.06em}
+.acheter{display:flex;flex-wrap:wrap;gap:0 .8rem}
+.acheter a{display:inline-block;padding:.55rem 0;font-size:.88rem}
+.vide{text-align:center;color:var(--d);padding:3rem 0}
+.plus{display:block;margin:2rem auto;font:inherit;font-weight:600;color:var(--f);background:var(--t);border:0;border-radius:24px;padding:.75rem 1.6rem;min-height:48px;cursor:pointer}
+footer{border-top:1px solid var(--l);margin-top:3rem;padding-top:1rem;padding-bottom:2rem;font-size:.9rem}
